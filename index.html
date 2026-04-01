@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OBG Clinic Management</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #e84393; /* Pink accent for OBG */
+            --bg: #f5f6fa;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 20px;
+            margin-bottom: 20px;
+        }
+        .header-info h1 {
+            color: var(--primary);
+            margin: 0 0 5px 0;
+        }
+        .header-info p { margin: 2px 0; color: #555; }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+        .section {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        .section h3 {
+            margin-top: 0;
+            color: var(--secondary);
+            border-bottom: 1px solid #eee;
+            padding-bottom: 5px;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+        }
+        input, textarea, select {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+        button:hover { background-color: #1a252f; }
+        .btn-whatsapp { background-color: #25D366; }
+        .btn-whatsapp:hover { background-color: #1ebe56; }
+        .btn-pdf { background-color: #e74c3c; }
+        .btn-pdf:hover { background-color: #c0392b; }
+        .file-upload { display: flex; flex-direction: column; gap: 5px; }
+        .preview-img { max-height: 80px; object-fit: contain; }
+        .med-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 10px; margin-bottom: 10px; }
+        
+        /* Navigation Tabs */
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab { padding: 10px 20px; background: #ddd; cursor: pointer; border-radius: 5px; }
+        .tab.active { background: var(--primary); color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        
+        /* Print Styles */
+        @media print {
+            body { background: white; padding: 0; }
+            .no-print, .tabs { display: none !important; }
+            .container { box-shadow: none; border: none; padding: 0; }
+            input, textarea { border: none; resize: none; background: transparent; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="tabs no-print">
+        <div class="tab active" onclick="switchTab('prescription')">New Prescription</div>
+        <div class="tab" onclick="switchTab('records')">Search Records</div>
+        <div class="tab" onclick="switchTab('settings')">Settings & Uploads</div>
+    </div>
+
+    <div id="prescription" class="tab-content active">
+        <div id="print-area">
+            <div class="header">
+                <div>
+                    <img id="logo-preview" class="preview-img" src="" alt="Hospital Logo" style="display:none;">
+                </div>
+                <div class="header-info" style="text-align: right;">
+                    <h1 id="disp-hospital">OBG Clinic Name</h1>
+                    <p><strong id="disp-doctor">Dr. Name</strong></p>
+                    <p id="disp-reg">Reg No: XXXXXX</p>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>Patient Demographics</h3>
+                <div class="grid-3">
+                    <div><label>Name</label><input type="text" id="p-name"></div>
+                    <div><label>Age</label><input type="number" id="p-age"></div>
+                    <div><label>Gender</label><input type="text" value="Female" id="p-gender"></div>
+                    <div><label>Weight (kg)</label><input type="number" id="p-weight"></div>
+                    <div><label>Height (cm)</label><input type="number" id="p-height"></div>
+                    <div><label>BP (mmHg)</label><input type="text" placeholder="120/80" id="p-bp"></div>
+                    <div><label>Heart Rate</label><input type="number" id="p-hr"></div>
+                    <div><label>Contact</label><input type="tel" id="p-contact"></div>
+                    <div><label>Date</label><input type="date" id="p-date"></div>
+                </div>
+                <label>Address</label><input type="text" id="p-address">
+            </div>
+
+            <div class="section">
+                <h3>OBG Details</h3>
+                <div class="grid-2">
+                    <div>
+                        <label>LMP (Last Menstrual Period)</label>
+                        <input type="date" id="p-lmp" onchange="calculateEDD()">
+                    </div>
+                    <div>
+                        <label>EDD (Estimated Date of Delivery)</label>
+                        <input type="date" id="p-edd">
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>Clinical Notes</h3>
+                <label>Complaints</label><textarea id="p-complaints" rows="2"></textarea>
+                <label>Patient History</label><textarea id="p-history" rows="2"></textarea>
+                <label>Case Narrative / Diagnosis</label><textarea id="p-narrative" rows="2"></textarea>
+            </div>
+
+            <div class="section">
+                <h3>Rx - Medicines Prescribed</h3>
+                <div id="med-container">
+                    <div class="med-row">
+                        <input type="text" placeholder="Medicine Name" class="med-name">
+                        <input type="text" placeholder="Dosage (e.g., 500mg)" class="med-dose">
+                        <input type="text" placeholder="Frequency (e.g., 1-0-1)" class="med-freq">
+                        <input type="text" placeholder="Duration (e.g., 5 Days)" class="med-dur">
+                        <button class="no-print" onclick="this.parentElement.remove()">X</button>
+                    </div>
+                </div>
+                <button class="no-print" onclick="addMedicine()">+ Add Medicine</button>
+            </div>
+
+            <div class="section">
+                <div class="grid-2">
+                    <div>
+                        <label>Next Follow-up</label>
+                        <input type="date" id="p-followup">
+                    </div>
+                    <div style="text-align: right;">
+                        <img id="sig-preview" class="preview-img" src="" alt="Signature" style="display:none; margin-left: auto;">
+                        <p style="margin-top: 5px;"><strong>Doctor's Signature</strong></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="no-print" style="display: flex; gap: 10px; margin-top: 20px;">
+            <button onclick="saveRecord()">Save Record</button>
+            <button class="btn-pdf" onclick="generatePDF()">Download PDF</button>
+            <button class="btn-whatsapp" onclick="shareWhatsApp()">Share via WhatsApp</button>
+        </div>
+    </div>
+
+    <div id="records" class="tab-content">
+        <h2>Patient Records</h2>
+        <input type="text" id="search-box" placeholder="Search by Patient Name or Contact..." onkeyup="searchRecords()">
+        <div id="records-list" style="margin-top: 20px;"></div>
+    </div>
+
+    <div id="settings" class="tab-content">
+        <h2>Clinic Settings</h2>
+        <p><em>These settings are saved to your browser locally.</em></p>
+        <div class="section">
+            <label>Hospital Name</label><input type="text" id="set-hospital" onkeyup="updateHeader()">
+            <label>Doctor Name</label><input type="text" id="set-doctor" onkeyup="updateHeader()">
+            <label>Registration Number</label><input type="text" id="set-reg" onkeyup="updateHeader()">
+            
+            <div class="grid-2" style="margin-top: 15px;">
+                <div class="file-upload">
+                    <label>Upload Logo</label>
+                    <input type="file" accept="image/*" onchange="previewImage(event, 'logo-preview')">
+                </div>
+                <div class="file-upload">
+                    <label>Upload Signature</label>
+                    <input type="file" accept="image/*" onchange="previewImage(event, 'sig-preview')">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Tab Switching Logic
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.querySelector(`.tab[onclick="switchTab('${tabId}')"]`).classList.add('active');
+        document.getElementById(tabId).classList.add('active');
+        if(tabId === 'records') displayRecords();
+    }
+
+    // Set today's date on load
+    document.getElementById('p-date').valueAsDate = new Date();
+
+    // Automatically calculate EDD from LMP (Naegele's rule)
+    function calculateEDD() {
+        const lmpInput = document.getElementById('p-lmp').value;
+        if(lmpInput) {
+            let lmpDate = new Date(lmpInput);
+            lmpDate.setDate(lmpDate.getDate() + 7);
+            lmpDate.setMonth(lmpDate.getMonth() - 3);
+            lmpDate.setFullYear(lmpDate.getFullYear() + 1);
+            document.getElementById('p-edd').valueAsDate = lmpDate;
+        }
+    }
+
+    // Dynamic Medicine Rows
+    function addMedicine() {
+        const container = document.getElementById('med-container');
+        const row = document.createElement('div');
+        row.className = 'med-row';
+        row.innerHTML = `
+            <input type="text" placeholder="Medicine Name" class="med-name">
+            <input type="text" placeholder="Dosage" class="med-dose">
+            <input type="text" placeholder="Frequency" class="med-freq">
+            <input type="text" placeholder="Duration" class="med-dur">
+            <button class="no-print" onclick="this.parentElement.remove()">X</button>
+        `;
+        container.appendChild(row);
+    }
+
+    // Settings Update
+    function updateHeader() {
+        document.getElementById('disp-hospital').innerText = document.getElementById('set-hospital').value || 'OBG Clinic Name';
+        document.getElementById('disp-doctor').innerText = document.getElementById('set-doctor').value || 'Dr. Name';
+        document.getElementById('disp-reg').innerText = "Reg No: " + (document.getElementById('set-reg').value || 'XXXXXX');
+    }
+
+    // Image Upload Preview (Stored in DOM temporarily)
+    function previewImage(event, targetId) {
+        const reader = new FileReader();
+        reader.onload = function() {
+            const output = document.getElementById(targetId);
+            output.src = reader.result;
+            output.style.display = 'block';
+        };
+        if(event.target.files[0]) {
+            reader.readAsDataURL(event.target.files[0]);
+        }
+    }
+
+    // PDF Generation
+    function generatePDF() {
+        const element = document.getElementById('print-area');
+        const opt = {
+            margin:       10,
+            filename:     'Prescription_' + document.getElementById('p-name').value + '.pdf',
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2 },
+            jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+        html2pdf().set(opt).from(element).save();
+    }
+
+    // Local Storage Data Management
+    function saveRecord() {
+        const patientData = {
+            id: Date.now(),
+            name: document.getElementById('p-name').value,
+            contact: document.getElementById('p-contact').value,
+            date: document.getElementById('p-date').value,
+            complaints: document.getElementById('p-complaints').value
+        };
+        if(!patientData.name) return alert("Please enter patient name.");
+        
+        let records = JSON.parse(localStorage.getItem('obg_records')) || [];
+        records.push(patientData);
+        localStorage.setItem('obg_records', JSON.stringify(records));
+        alert("Record Saved Locally!");
+    }
+
+    function displayRecords(filter = "") {
+        const records = JSON.parse(localStorage.getItem('obg_records')) || [];
+        const container = document.getElementById('records-list');
+        container.innerHTML = "";
+        
+        records.filter(r => r.name.toLowerCase().includes(filter.toLowerCase()) || r.contact.includes(filter))
+               .forEach(r => {
+            container.innerHTML += `
+                <div class="section" style="display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <strong>${r.name}</strong> - ${r.date}<br>
+                        Contact: ${r.contact}<br>
+                        <small>${r.complaints}</small>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function searchRecords() {
+        displayRecords(document.getElementById('search-box').value);
+    }
+
+    // WhatsApp Sharing Note: Web browsers cannot directly attach generated files to WhatsApp. 
+    // This generates a text summary link.
+    function shareWhatsApp() {
+        const name = document.getElementById('p-name').value;
+        const contact = document.getElementById('p-contact').value;
+        const followup = document.getElementById('p-followup').value;
+        
+        if(!contact) return alert("Please enter patient contact number.");
+
+        const text = `Hello ${name}, this is your prescription summary from ${document.getElementById('disp-hospital').innerText}.%0A%0AYour next follow-up is on: ${followup}.%0A%0A*Please collect your official PDF/Paper prescription from the clinic.*`;
+        
+        const url = `https://wa.me/${contact}?text=${text}`;
+        window.open(url, '_blank');
+    }
+</script>
+
+</body>
+</html>
