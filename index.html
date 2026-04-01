@@ -879,3 +879,182 @@
   </script>
 </body>
 </html>
+
+
+<!-- Add this nav link where your site's nav is -->
+<li class="no-print"><a href="#appointments">Appointments</a></li>
+
+<!-- Appointments section (put where you want on the page) -->
+<section id="appointments" class="no-print" style="padding:20px;max-width:900px;margin:auto;">
+  <h2>OPD Patient Appointments</h2>
+
+  <form id="apptForm" style="margin-bottom:16px;">
+    <input type="hidden" id="apptId">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <input id="patientName" placeholder="Patient name" required style="flex:1;min-width:180px;">
+      <input id="phone" placeholder="Phone" required style="width:160px;">
+      <input id="doctor" type="text" placeholder="Doctor name" style="width:200px;" />
+      <input id="date" type="date" required style="width:150px;">
+      <input id="time" type="time" required style="width:120px;">
+    </div>
+    <div style="margin-top:8px;">
+      <input id="reason" placeholder="Reason / notes" style="width:100%;">
+    </div>
+    <div style="margin-top:8px;">
+      <button type="submit">Save Appointment</button>
+      <button type="button" id="clearForm">Clear</button>
+    </div>
+  </form>
+
+  <div style="margin-bottom:8px;">
+    <label>Filter by date: <input id="filterDate" type="date"></label>
+    <button id="exportCsv">Export CSV</button>
+    <button id="clearAll">Clear All</button>
+  </div>
+
+  <table id="apptTable" border="1" cellpadding="6" cellspacing="0" style="width:100%;border-collapse:collapse;">
+    <thead>
+      <tr>
+        <th>Patient</th><th>Phone</th><th>Doctor</th><th>Date</th><th>Time</th><th>Reason</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'opd_appointments_v1';
+
+  function uid() {
+    return 'id-' + Date.now() + '-' + Math.floor(Math.random()*9000+1000);
+  }
+
+  function loadAppointments() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    } catch(e) { return []; }
+  }
+
+  function saveAppointments(list) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  }
+
+  function formatDate(d) {
+    if(!d) return '';
+    return d;
+  }
+
+  function renderTable(filterDate) {
+    const tbody = document.querySelector('#apptTable tbody');
+    tbody.innerHTML = '';
+    const list = loadAppointments();
+    const rows = list.filter(a => !filterDate || a.date === filterDate);
+    rows.sort((x,y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time));
+    for (const appt of rows) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${escapeHtml(appt.patientName)}</td>
+        <td>${escapeHtml(appt.phone)}</td>
+        <td>${escapeHtml(appt.doctor)}</td>
+        <td>${formatDate(appt.date)}</td>
+        <td>${appt.time}</td>
+        <td>${escapeHtml(appt.reason || '')}</td>
+        <td>
+          <button data-id="${appt.id}" class="editBtn">Edit</button>
+          <button data-id="${appt.id}" class="delBtn">Delete</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+
+  function escapeHtml(s){ return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+  function addOrUpdateFromForm(e) {
+    e && e.preventDefault();
+    const id = document.getElementById('apptId').value;
+    const patientName = document.getElementById('patientName').value.trim();
+    const phone = document.getElementById('phone').value.trim();
+    const doctor = document.getElementById('doctor').value;
+    const date = document.getElementById('date').value;
+    const time = document.getElementById('time').value;
+    const reason = document.getElementById('reason').value.trim();
+
+    if (!patientName || !phone || !date || !time) {
+      alert('Please fill required fields: patient name, phone, date, time.');
+      return;
+    }
+
+    const list = loadAppointments();
+    if (id) {
+      const idx = list.findIndex(x => x.id === id);
+      if (idx >= 0) {
+        list[idx] = { ...list[idx], patientName, phone, doctor, date, time, reason };
+      }
+    } else {
+      list.push({ id: uid(), patientName, phone, doctor, date, time, reason, createdAt: new Date().toISOString() });
+    }
+    saveAppointments(list);
+    clearForm();
+    renderTable(document.getElementById('filterDate').value);
+  }
+
+  function clearForm() {
+    document.getElementById('apptForm').reset();
+    document.getElementById('apptId').value = '';
+  }
+
+  function onTableClick(e) {
+    const id = e.target.dataset && e.target.dataset.id;
+    if (!id) return;
+    if (e.target.classList.contains('delBtn')) {
+      if (!confirm('Delete this appointment?')) return;
+      const list = loadAppointments().filter(a => a.id !== id);
+      saveAppointments(list);
+      renderTable(document.getElementById('filterDate').value);
+    } else if (e.target.classList.contains('editBtn')) {
+      const appt = loadAppointments().find(a => a.id === id);
+      if (!appt) return;
+      document.getElementById('apptId').value = appt.id;
+      document.getElementById('patientName').value = appt.patientName;
+      document.getElementById('phone').value = appt.phone;
+      document.getElementById('doctor').value = appt.doctor;
+      document.getElementById('date').value = appt.date;
+      document.getElementById('time').value = appt.time;
+      document.getElementById('reason').value = appt.reason;
+      window.scrollTo({ top: document.getElementById('appointments').offsetTop - 20, behavior: 'smooth' });
+    }
+  }
+
+  function exportCsv() {
+    const list = loadAppointments();
+    if (!list.length) { alert('No appointments to export'); return; }
+    const rows = [
+      ['Patient','Phone','Doctor','Date','Time','Reason','CreatedAt'],
+      ...list.map(a => [a.patientName, a.phone, a.doctor || '', a.date, a.time, a.reason || '', a.createdAt || ''])
+    ];
+    const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'appointments.csv'; document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  // Events
+  document.getElementById('apptForm').addEventListener('submit', addOrUpdateFromForm);
+  document.getElementById('clearForm').addEventListener('click', clearForm);
+  document.getElementById('apptTable').addEventListener('click', onTableClick);
+  document.getElementById('filterDate').addEventListener('change', () => renderTable(document.getElementById('filterDate').value));
+  document.getElementById('exportCsv').addEventListener('click', exportCsv);
+  document.getElementById('clearAll').addEventListener('click', () => {
+    if (!confirm('Clear all appointments?')) return;
+    saveAppointments([]);
+    renderTable();
+  });
+
+  // initial render
+  renderTable();
+})();
+</script>
